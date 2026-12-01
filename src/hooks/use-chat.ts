@@ -19,6 +19,8 @@ type Stored = { sessionId: string; messages: ChatMessage[] };
 
 const KEY = "coach.chat.v1";
 const MAX_STORED = 100;
+/** Recent turns sent with each message so the coach remembers the conversation. */
+const HISTORY_TURNS = 20;
 
 type ChatReply = { success: true; data: { reply: string } } | { success: false; error: string };
 
@@ -41,10 +43,15 @@ export function useChat(onReply: (userText: string) => ReplyReward) {
   const [messages, setMessages] = useState<ChatMessage[]>(initial.messages);
   const [pending, setPending] = useState(false);
   const onReplyRef = useRef(onReply);
+  const messagesRef = useRef(messages);
 
   useEffect(() => {
     onReplyRef.current = onReply;
   }, [onReply]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     writeJSON(KEY, { sessionId, messages: messages.slice(-MAX_STORED) } satisfies Stored);
@@ -57,7 +64,7 @@ export function useChat(onReply: (userText: string) => ReplyReward) {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ message: userMsg.content, sessionId }),
+          body: JSON.stringify({ message: userMsg.content, sessionId, history: historyBefore(messagesRef.current, userMsg.id) }),
         });
         const body = (await res.json().catch(() => null)) as ChatReply | null;
 
@@ -111,6 +118,16 @@ export function useChat(onReply: (userText: string) => ReplyReward) {
   }, [pending]);
 
   return { messages, pending, send, retry, newChat };
+}
+
+/** Turns before `id` that got a reply (failed sends are skipped), most recent last. */
+function historyBefore(messages: ChatMessage[], id: string) {
+  const idx = messages.findIndex((m) => m.id === id);
+  const before = idx === -1 ? messages : messages.slice(0, idx);
+  return before
+    .filter((m) => !m.error)
+    .slice(-HISTORY_TURNS)
+    .map(({ role, content }) => ({ role, content }));
 }
 
 function loadStored(): Stored {

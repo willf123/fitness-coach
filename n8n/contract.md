@@ -1,3 +1,5 @@
+> **Retired.** The app no longer calls n8n. `/api/chat` now calls OpenRouter directly (see `src/lib/coach.ts`). This contract and `workflow.json` are kept for reference.
+
 # Contract: Coach app ↔ n8n "Fitness Coach" workflow
 
 - **Workflow:** Fitness Coach (`zPhOrJ7zz6Kak0H5`) on n8n Cloud
